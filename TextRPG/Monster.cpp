@@ -28,32 +28,62 @@ void Monster::damaged(int damage)
 	cout << endl;
 }
 
-string Monster::getName()
-{
-	return name;
-}
-
-int Monster::getHP()
-{
-	return hp;
-}
-
-void Monster::setHP(int newHP)
+void Monster::SetHP(int newHP)
 {
 	hp = newHP;
 }
 
-int Monster::getPower()
+void Monster::SetMaxHP(int newMaxHP)
+{
+	maxHp = newMaxHP;
+}
+
+void Monster::SetPower(int newPower)
+{
+	power = newPower;
+}
+
+void Monster::SetDefence(int newDefence)
+{
+	defence = newDefence;
+}
+
+void Monster::SetExpReward(int newExpReward)
+{
+	expReward = newExpReward;
+}
+
+const string Monster::getName() const
+{
+	return name;
+}
+
+const int Monster::getHP() const
+{
+	return hp;
+}
+
+const int Monster::getMaxHP() const
+{
+	return maxHp;
+}
+
+const int Monster::getPower() const
 {
 	return power;
 }
 
-int Monster::getDefence()
+const int Monster::getDefence() const
 {
 	return defence;
 }
 
-Item Monster::getDropItem()
+const int Monster::getExpReward() const
+{
+	return expReward;
+}
+
+const Item Monster::getDropItem() const
 {
 	return dropItem;
 }
