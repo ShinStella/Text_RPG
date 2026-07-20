@@ -1,13 +1,8 @@
 #include "Slime.h"
 
-void Slime::init()
+unique_ptr<Monster> Slime::Clone() const
 {
-	name = "Slime";
-	hp = 50;
-	power = 10;
-	defence = 10;
-	dropItem.setName("Slime Jelly");
-	dropItem.setPrice(30);
+	return make_unique<Slime>(*this);
 }
 
 void Slime::printAttackMessage()

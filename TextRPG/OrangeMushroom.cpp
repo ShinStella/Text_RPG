@@ -1,13 +1,8 @@
 #include "OrangeMushroom.h"
 
-void OrangeMushroom::init()
+unique_ptr<Monster> OrangeMushroom::Clone() const
 {
-	name = "Orange Mushroom";
-	hp = 100;
-	power = 50;
-	defence = 50;
-	dropItem.setName("Mushroom Cap");
-	dropItem.setPrice(100);
+	return make_unique<OrangeMushroom>(*this);
 }
 
 void OrangeMushroom::printAttackMessage()

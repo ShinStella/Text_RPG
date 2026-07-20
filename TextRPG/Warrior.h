@@ -10,6 +10,7 @@ public:
 	};
 
 	void init();
+	void attack(Monster* monster);
 	void printAttackMessage();
 };
 
