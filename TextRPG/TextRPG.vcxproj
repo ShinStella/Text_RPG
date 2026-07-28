@@ -131,6 +131,7 @@
     <ClCompile Include="Monster.cpp" />
     <ClCompile Include="OrangeMushroom.cpp" />
     <ClCompile Include="Player.cpp" />
+    <ClCompile Include="PotionShop.cpp" />
     <ClCompile Include="RibbonPig.cpp" />
     <ClCompile Include="Rogue.cpp" />
     <ClCompile Include="Slime.cpp" />
@@ -148,6 +149,7 @@
     <ClInclude Include="OrangeMushroom.h" />
     <ClInclude Include="Player.h" />
     <ClInclude Include="PotionRecipe.h" />
+    <ClInclude Include="PotionShop.h" />
     <ClInclude Include="RibbonPig.h" />
     <ClInclude Include="Rogue.h" />
     <ClInclude Include="Slime.h" />
