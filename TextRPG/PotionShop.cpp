@@ -52,8 +52,10 @@ void PotionShop::ClearScreen()
     system("cls");
 }
 
-void PotionShop::ShowMenu(bool& isExitShop)
+void PotionShop::ShowMenu(Inventory<Item>& InPlayerInventory, bool& isExitShop)
 {
+    PlayerInventory = &InPlayerInventory;
+
     int number{};
     string potionName{};
     string potionIngredient{};

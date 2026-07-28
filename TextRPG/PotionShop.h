@@ -19,15 +19,14 @@ private:
 	Inventory<Item>* PlayerInventory;
 
 public:
-	PotionShop(Inventory<Item>& InPlayerInventory) {
-		PlayerInventory = &InPlayerInventory;
+	PotionShop() {
 		SetPotionRecipes();
 	}
 
 	void SetPotionRecipes();
 	void ClearScreen();
 
-	void ShowMenu(bool& isExitShop);
+	void ShowMenu(Inventory<Item>& InPlayerInventory, bool& isExitShop);
 	void ShowAllPotionRecipes();
 	void SearchByPotionName(string name);
 	void SearchByPotionIngredient(string ingredient);
