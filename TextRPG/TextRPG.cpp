@@ -18,6 +18,7 @@
 #include "JuniorBalrog.h"
 #include "Item.h"
 #include "PotionRecipe.h"
+#include "PotionShop.h"
 
 using namespace std;
 
@@ -34,7 +35,6 @@ void ClearScreen();
 void SetMonsters();
 void SetBossMonsters();
 void SetDungeon(int DungeonFloorCount);
-void SetPotionRecipes();
 void SetPotion(int count, int* p_HPPotion, int* p_MPPotion);
 
 // 게임 흐름
@@ -61,21 +61,13 @@ void ShowInventory();
 
 // 포션 제작소
 void EnterPotionShop(bool& isExitShop);
-void ShowAllPotionRecipes();
-void SearchByPotionName(string name);
-void SearchByPotionIngredient(string ingredient);
-void PrintPotionOption(const vector<PotionRecipe>& printedPotionRecipes);
-void DispensePotion(PotionRecipe potionRecipe);
-void ReturnPotion(string name);
-void GetStock(string name);
 
 // 데이터
 vector<unique_ptr<Monster>> Monsters;
 vector<unique_ptr<Monster>> BossMonsters;
 vector<unique_ptr<DungeonFloor>> Dungeon;
 Inventory<Item> PlayerInventory;
-vector<PotionRecipe> PotionRecipes{};
-map<string, int> PotionStock{};
+PotionShop potionShop(PlayerInventory);
 int CurrentDungeonFloor = 1;
 
 int main()
@@ -90,11 +82,10 @@ int main()
 
     int HPPotion{};
     int MPPotion{};
-    
+
     SetMonsters();
     SetBossMonsters();
     SetDungeon(2);
-    SetPotionRecipes();
 
     CreateCharacter(name, stat);
     ClearScreen();
@@ -121,7 +112,7 @@ void StartGame(Player* player, string& name, int(&stat)[4])
 {
     player = nullptr;
     name.clear();
-    
+
     for (int index = 0; index < 4; index++)
     {
         stat[index] = 0;
@@ -182,48 +173,6 @@ void SetDungeon(int DungeonFloorCount)
     }
 }
 
-void SetPotionRecipes()
-{
-    vector<string> FisrtIngredients = { "Clean Water", "Slime Jelly" };
-    vector<string> SecondIngredients = { "Herb", "Berry" };
-    vector<int> Counts = { 1, 2, 3 };
-    map<string, string> Nickname = { {"Clean Water", "Holy"}, {"Herb", "MP"}, {"Berry","HP"}, {"Slime Jelly", "Gelatinous"} , {"1", "Lesser"}, {"2", "Basic"}, {"3", "Greater"} };
-
-    string potionName{};
-    int price{};
-    int value{};
-    ConsumableType consumableType = ConsumableType::None;
-
-    for (string FisrtIngredient : FisrtIngredients)
-    {
-        for (string SecondIngredient : SecondIngredients)
-        {
-            for (int Count : Counts)
-            {
-                potionName = format("{} {} {} Potion", Nickname[to_string(Count)], Nickname[FisrtIngredient], Nickname[SecondIngredient]);
-                price = (Count * 2 - 1) * 10;
-                value = (Count * 2 - 1) * 10;
-
-                if (Nickname[SecondIngredient] == "HP")
-                {
-                    consumableType = ConsumableType::HP;
-                }
-                else if (Nickname[SecondIngredient] == "MP")
-                {
-                    consumableType = ConsumableType::MP;
-                }
-
-                PotionRecipe potionRecipe(potionName, price, value, consumableType);
-                potionRecipe.setIngredient(FisrtIngredient, 1);
-                potionRecipe.setIngredient(SecondIngredient, Count);
-
-                PotionRecipes.push_back(potionRecipe);
-                PotionStock.emplace(potionName, 3); // 재고 3 고정
-            }
-        }
-    }
-}
-
 void SetPotion(int count, int* p_HPPotion, int* p_MPPotion)
 {
     // int* 가 아니라 int 로 값을 받으면 값을 복사한 새로운 int 변수에 값을 설정하는 것이라
@@ -249,7 +198,7 @@ void CreateCharacter(string& name, int(&stat)[4])
     cout << endl;
 
     cout << "Enter HP and MP: ";
-    
+
     while (cin >> HP >> MP)
     {
         if (50 < HP && 50 < MP)
@@ -268,7 +217,7 @@ void CreateCharacter(string& name, int(&stat)[4])
     stat[1] = MP;
 
     cout << "Enter Attack and Defence: ";
-    
+
     while (cin >> power >> defence)
     {
         if (50 < power && 50 < defence)
@@ -413,7 +362,7 @@ void JobSelect(Player*& player, const string name, int(&stat)[4])
     cout << "< Job Selection >" << endl;
     cout << name << ", choose your job!" << endl;
     cout << "1. Warrior   2. Mage   3. Rogue   4. Archer" << endl;
-    
+
     while (!isSelected)
     {
         cout << endl;
@@ -473,20 +422,12 @@ void ShowMainMenu(Player* player, bool& isGameEnd)
     cout << "Choose : ";
 
     cin >> number;
-    
+
     switch (number)
     {
     case 1:
     {
         system("cls");
-
-        /*int index = rand() % (Monsters.size());
-        Monster* monster = Monsters[index].get();
-
-        StartBattle(player, monster, isGameEnd);
-        cout << endl;
-        EndBattle(player, monster, isGameEnd);*/
-
         EnterDungeon(player, isGameEnd);
         break;
     }
@@ -508,7 +449,7 @@ void ShowMainMenu(Player* player, bool& isGameEnd)
         cout << "1. Sort by Name" << endl;
         cout << "2. Sort by Price" << endl;
         cout << "0. Go back" << endl;
-        
+
         while (!isSelected)
         {
             cout << endl;
@@ -560,46 +501,46 @@ void ShowMainMenu(Player* player, bool& isGameEnd)
 
 void EnterDungeon(Player* player, bool& isGameEnd)
 {
-	const unique_ptr<DungeonFloor>& floor = Dungeon[CurrentDungeonFloor - 1];
+    const unique_ptr<DungeonFloor>& floor = Dungeon[CurrentDungeonFloor - 1];
 
-	floor->PrintFloorInfo();
+    floor->PrintFloorInfo();
 
-	int number{};
-	bool isSelected{};
+    int number{};
+    bool isSelected{};
 
-	cout << endl;
-	cout << "----- Options -----" << endl;
-	cout << "1. Fight!" << endl;
-	cout << "2. Later" << endl;
+    cout << endl;
+    cout << "----- Options -----" << endl;
+    cout << "1. Fight!" << endl;
+    cout << "2. Later" << endl;
 
-	while (!isSelected)
-	{
-		cout << endl;
-		cout << "Choose: ";
+    while (!isSelected)
+    {
+        cout << endl;
+        cout << "Choose: ";
 
-		cin >> number;
-		cout << endl;
+        cin >> number;
+        cout << endl;
 
-		isSelected = true;
+        isSelected = true;
 
-		switch (number)
-		{
-		case 1:
+        switch (number)
+        {
+        case 1:
             cout << "Good luck!" << endl;
             ClearScreen();
-			StartBattle(player, floor->GetNextRoomMonster(), isGameEnd);
-			break;
+            StartBattle(player, floor->GetNextRoomMonster(), isGameEnd);
+            break;
 
-		case 2:
-			cout << "Back to Main Menu." << endl;
-			break;
+        case 2:
+            cout << "Back to Main Menu." << endl;
+            break;
 
-		default:
-			isSelected = false;
-			cout << "Wrong number. Choose again." << endl;
-			break;
-		}
-	}
+        default:
+            isSelected = false;
+            cout << "Wrong number. Choose again." << endl;
+            break;
+        }
+    }
 }
 
 void StartBattle(Player* player, Monster* monster, bool& isGameEnd)
@@ -640,7 +581,7 @@ void EndBattle(Player* player, Monster* monster, bool& isGameEnd)
         Item DropItem = monster->getDropItem();
 
         player->setExp(expReward);
-        
+
         cout << "★ Victory!" << endl;
         cout << "    -> Got: " << DropItem.getName() << "!" << endl;
 
@@ -798,253 +739,5 @@ void ShowInventory()
 
 void EnterPotionShop(bool& isExitShop)
 {
-    int number{};
-    string potionName{};
-    string potionIngredient{};
-
-    cout << "====== Potion Shop ======" << endl;
-    cout << "1. Show all recipes" << endl;
-    cout << "2. Search by potion name" << endl;
-    cout << "3. Search by ingredient" << endl;
-    cout << "0. Go back" << endl;
-    cout << endl;
-    cout << "Choose: ";
-
-    cin >> number;
-
-    switch (number)
-    {
-    case 1:
-        ShowAllPotionRecipes();
-        ClearScreen();
-        break;
-
-    case 2:
-        cout << "Search potion name: ";
-        cin >> potionName;
-
-        SearchByPotionName(potionName); // potionName 포함하면 출력
-        ClearScreen();
-        break;
-
-    case 3:
-        cout << "Search ingredient: ";
-        cin >> potionIngredient;
-
-        SearchByPotionIngredient(potionIngredient); // potionIngredient 포함하면 출력
-        ClearScreen();
-        break;
-
-    case 0:
-        isExitShop = true;
-        cout << "Back to main menu." << endl;
-        break;
-    }
-}
-
-void ShowAllPotionRecipes()
-{
-    int index{};
-
-    cout << "Show all recipes" << endl;
-
-    for (PotionRecipe potionRecipe : PotionRecipes)
-    {
-        cout << index + 1 << ". ";
-        potionRecipe.printPotionInfo();
-
-        index += 1;
-    }
-
-    PrintPotionOption(PotionRecipes);
-}
-
-void SearchByPotionName(string name)
-{
-    int count{};
-    string potionName{};
-    vector<PotionRecipe> printedPotionRecipes{};
-
-    transform(name.begin(), name.end(), name.begin(), [](unsigned char c) {
-        return toupper(c);
-        });
-
-    for (PotionRecipe potionRecipe : PotionRecipes)
-    {
-        potionName = potionRecipe.getName();
-        transform(potionName.begin(), potionName.end(), potionName.begin(), [](unsigned char c) {
-            return toupper(c);
-            });
-
-        if (potionName.find(name) != string::npos)
-        {
-            count += 1;
-            cout << count << ". ";
-            potionRecipe.printPotionInfo();
-
-            printedPotionRecipes.push_back(potionRecipe); // 새 배열에 추가
-        }
-    }
-
-    if (count != 0)
-    {
-        cout << "Found " << count << " recipes." << endl;
-
-        PrintPotionOption(printedPotionRecipes);
-    }
-    else
-    {
-        cout << "Not found." << endl;
-    }
-}
-
-void SearchByPotionIngredient(string ingredient)
-{
-    int count{};
-    string potionIngredient{};
-    vector<pair<string, int>> ingredients{};
-    vector<PotionRecipe> printedPotionRecipes{};
-
-    transform(ingredient.begin(), ingredient.end(), ingredient.begin(), [](unsigned char c) {
-        return toupper(c);
-        });
-
-    for (PotionRecipe potionRecipe : PotionRecipes)
-    {
-        ingredients = potionRecipe.getIngredients();
-
-        for (pair<string, int> p : ingredients)
-        {
-            potionIngredient = p.first;
-            transform(potionIngredient.begin(), potionIngredient.end(), potionIngredient.begin(), [](unsigned char c) {
-                return toupper(c);
-                });
-
-            if (potionIngredient.find(ingredient) != string::npos)
-            {
-                count += 1;
-                cout << count << ". ";
-                potionRecipe.printPotionInfo();
-
-                printedPotionRecipes.push_back(potionRecipe); // 새 배열에 추가
-
-                break;
-            }
-        }
-    }
-
-    if (count != 0)
-    {
-        cout << "Found " << count << " recipes." << endl;
-
-        PrintPotionOption(printedPotionRecipes);
-    }
-    else
-    {
-        cout << "Not found." << endl;
-    }
-}
-
-void PrintPotionOption(const vector<PotionRecipe>& printedPotionRecipes)
-{
-    int number1{};
-    int number2{};
-    bool isSelected1{};
-    bool isSelected2{};
-
-    while (!isSelected1)
-    {
-        cout << endl;
-        cout << "Choose: ";
-        cin >> number1;
-        cout << endl;
-
-        if (1 <= number1 && number1 <= printedPotionRecipes.size())
-        {
-            isSelected1 = true;
-
-            cout << "You selected \"" << printedPotionRecipes[number1 - 1].getName() << "\"" << endl;
-            cout << "----- Options -----" << endl;
-            cout << "1. Dispense potion" << endl;
-            cout << "2. Return empty bottle" << endl;
-            cout << "0. Go Back" << endl;
-        }
-        else
-        {
-            cout << "Wrong number. Choose again." << endl;
-        }
-    }
-
-    while (!isSelected2)
-    {
-        isSelected2 = true;
-
-        cout << endl;
-        cout << "Choose: ";
-        cin >> number2;
-        cout << endl;
-
-        switch (number2)
-        {
-        case 1:
-            DispensePotion(PotionRecipes[number1 - 1]);
-            break;
-
-        case 2:
-            ReturnPotion(PotionRecipes[number1 - 1].getName());
-            break;
-
-        case 0:
-            break;
-
-        default:
-            isSelected2 = false;
-            cout << "Wrong number. Choose again." << endl;
-            break;
-        }
-    }
-}
-
-void DispensePotion(PotionRecipe potionRecipe)
-{
-    int count = PotionStock[potionRecipe.getName()];
-    Item potion(potionRecipe.getName(), potionRecipe.getPrice(), ItemType::Consumable, potionRecipe.getConsumableType(), potionRecipe.getValue());
-
-    if (count == 0)
-    {
-        cout << "    -> Dispense failed: out of stock!" << endl;
-    }
-    else
-    {
-        PotionStock[potionRecipe.getName()] -= 1;
-        cout << "    -> Dispense " << potionRecipe.getName() << "  (stock: " << PotionStock[potionRecipe.getName()] << ")" << endl;
-        PlayerInventory.AddItem(potion);
-    }
-}
-
-void ReturnPotion(string name)
-{
-    int count = PotionStock[name];
-
-    if (count == 3)
-    {
-        cout << "    -> Return empty bottle faild: full of stock!" << endl;
-    }
-    else if (0 <= count && count < 3)
-    {
-        if (PlayerInventory.GetEmptyBottle() == 0)
-        {
-            cout << "    -> Return empty bottle faild: you don't have any empty bottle!" << endl;
-        }
-        else
-        {
-            PlayerInventory.SetEmptyBottle(-1);
-            cout << "    -> Return empty bottle  (stock: " << ++PotionStock[name] << ")" << endl;
-        }
-    }
-}
-
-void GetStock(string name)
-{
-    cout << name << "stock: " << PotionStock[name] << endl;
+    potionShop.ShowMenu(isExitShop);
 }

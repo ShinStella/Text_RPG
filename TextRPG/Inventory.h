@@ -6,12 +6,12 @@
 
 using namespace std;
 
-bool compareByName(const Item& a, const Item& b)
+inline bool compareByName(const Item& a, const Item& b)
 {
     return a.getName().compare(b.getName()) < 0 ? true : false;
 };
 
-bool compareByPrice(const Item& a, const Item& b)
+inline bool compareByPrice(const Item& a, const Item& b)
 {
     return a.getPrice() < b.getPrice();
 };
