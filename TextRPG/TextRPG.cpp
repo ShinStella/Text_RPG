@@ -1,5 +1,6 @@
 ﻿#include <iostream>
 #include <conio.h>
+#include <Windows.h>
 #include <vector>
 #include <map>
 #include <algorithm>
@@ -10,12 +11,7 @@
 #include "Mage.h"
 #include "Rogue.h"
 #include "Archer.h"
-#include "Monster.h"
-#include "DungeonFloor.h"
-#include "Slime.h"
-#include "OrangeMushroom.h"
-#include "RibbonPig.h"
-#include "JuniorBalrog.h"
+#include "Dungeon.h"
 #include "Item.h"
 #include "PotionRecipe.h"
 #include "PotionShop.h"
@@ -32,9 +28,6 @@ void EndGame();
 void ClearScreen();
 
 // 초기 설정
-void SetMonsters();
-void SetBossMonsters();
-void SetDungeon(int DungeonFloorCount);
 void SetPotion(int count, int* p_HPPotion, int* p_MPPotion);
 
 // 게임 흐름
@@ -42,16 +35,10 @@ void CreateCharacter(string& name, int(&stat)[4]);
 void PrintStatus(const string name, const int(&stat)[4]);
 void SetStatus(const string name, int(&stat)[4], int& HPPotion, int& MPPotion);
 void JobSelect(Player*& player, const string name, int(&stat)[4]);
-void ShowMainMenu(Player* player, bool& isGameEnd);
+void ShowMainMenu(Player* player, int& GameStatus);
 
 // 던전
-void EnterDungeon(Player* player, bool& isGameEnd);
-void StartBattle(Player* player, Monster* monster, bool& isGameEnd);
-void EndBattle(Player* player, Monster* monster, bool& isGameEnd);
-void ShowPlayerTurn(Player* player, Monster* monster, bool& isGameEnd);
-void ShowMonsterTurn(Player* player, Monster* monster, bool& isGameEnd);
-void ShowInventoryInBattle(Player* player, Monster* monster, bool& isGameEnd);
-void PrintItemUseMessage(Item* item);
+void EnterDungeon(Player* player, int& GameStatus);
 
 // 스탯 확인
 void ShowStatus(Player* player);
@@ -63,29 +50,25 @@ void ShowInventory();
 void EnterPotionShop(bool& isExitShop);
 
 // 데이터
-vector<unique_ptr<Monster>> Monsters;
-vector<unique_ptr<Monster>> BossMonsters;
-vector<unique_ptr<DungeonFloor>> Dungeon;
+Player* player;
 Inventory<Item> PlayerInventory;
-PotionShop potionShop(PlayerInventory);
-int CurrentDungeonFloor = 1;
+Dungeon dungeon(PlayerInventory, 1);
+PotionShop potionShop;
 
 int main()
 {
-    Player* player{};
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+
     string name{};
 
     const int SIZE = 4;
     int stat[SIZE]{}; // 0: HP, 1: MP, 2: Attack, 3: Defence
 
-    bool isGameEnd{};
+    int GameStatus{}; // 0: playing, 1: game over, 2: game clear, 3: quit
 
     int HPPotion{};
     int MPPotion{};
-
-    SetMonsters();
-    SetBossMonsters();
-    SetDungeon(2);
 
     CreateCharacter(name, stat);
     ClearScreen();
@@ -97,10 +80,19 @@ int main()
     JobSelect(player, name, stat);
     ClearScreen();
 
-    while (!isGameEnd)
+    while (GameStatus == 0)
     {
-        ShowMainMenu(player, isGameEnd);
+        ShowMainMenu(player, GameStatus);
         ClearScreen();
+    }
+
+    if (GameStatus == 1)
+    {
+        GameOver();
+    }
+    else if (GameStatus == 2)
+    {
+        ClearGame();
     }
 
     EndGame();
@@ -142,35 +134,6 @@ void ClearScreen()
     (void)_getch();
 
     system("cls");
-}
-
-void SetMonsters()
-{
-    Monsters.push_back(make_unique<Slime>());
-    Monsters.push_back(make_unique<OrangeMushroom>());
-    Monsters.push_back(make_unique<RibbonPig>());
-}
-
-void SetBossMonsters()
-{
-    BossMonsters.push_back(make_unique<JuniorBalrog>());
-}
-
-void SetDungeon(int DungeonFloorCount)
-{
-    for (int i = 1; i <= DungeonFloorCount; i++)
-    {
-        if (i == DungeonFloorCount)
-        {
-            unique_ptr<DungeonFloor> dungeonFloor = make_unique<DungeonFloor>(Monsters, i, true, BossMonsters[0]);
-            Dungeon.push_back(move(dungeonFloor)); // 그냥 받으면 스코프 끝나고 dungeonFloor 사라져서 dangling pointer 됨
-        }
-        else
-        {
-            unique_ptr<DungeonFloor> dungeonFloor = make_unique<DungeonFloor>(Monsters, i, false);
-            Dungeon.push_back(move(dungeonFloor)); // 그냥 받으면 스코프 끝나고 dungeonFloor 사라져서 dangling pointer 됨
-        }
-    }
 }
 
 void SetPotion(int count, int* p_HPPotion, int* p_MPPotion)
@@ -407,7 +370,7 @@ void JobSelect(Player*& player, const string name, int(&stat)[4])
     player->printPlayerStatus();
 }
 
-void ShowMainMenu(Player* player, bool& isGameEnd)
+void ShowMainMenu(Player* player, int& GameStatus)
 {
     int number{};
     bool isExitShop{};
@@ -428,7 +391,7 @@ void ShowMainMenu(Player* player, bool& isGameEnd)
     case 1:
     {
         system("cls");
-        EnterDungeon(player, isGameEnd);
+        EnterDungeon(player, GameStatus);
         break;
     }
     case 2:
@@ -493,238 +456,15 @@ void ShowMainMenu(Player* player, bool& isGameEnd)
         break;
 
     case 0:
-        isGameEnd = true;
+        GameStatus = 3;
         cout << "Quit the game." << endl;
         break;
     }
 }
 
-void EnterDungeon(Player* player, bool& isGameEnd)
+void EnterDungeon(Player* player, int& GameStatus)
 {
-    const unique_ptr<DungeonFloor>& floor = Dungeon[CurrentDungeonFloor - 1];
-
-    floor->PrintFloorInfo();
-
-    int number{};
-    bool isSelected{};
-
-    cout << endl;
-    cout << "----- Options -----" << endl;
-    cout << "1. Fight!" << endl;
-    cout << "2. Later" << endl;
-
-    while (!isSelected)
-    {
-        cout << endl;
-        cout << "Choose: ";
-
-        cin >> number;
-        cout << endl;
-
-        isSelected = true;
-
-        switch (number)
-        {
-        case 1:
-            cout << "Good luck!" << endl;
-            ClearScreen();
-            StartBattle(player, floor->GetNextRoomMonster(), isGameEnd);
-            break;
-
-        case 2:
-            cout << "Back to Main Menu." << endl;
-            break;
-
-        default:
-            isSelected = false;
-            cout << "Wrong number. Choose again." << endl;
-            break;
-        }
-    }
-}
-
-void StartBattle(Player* player, Monster* monster, bool& isGameEnd)
-{
-    bool isPlayerTurn = true;
-
-    while (0 < player->getHP() && 0 < monster->getHP())
-    {
-        if (isPlayerTurn)
-        {
-            ShowPlayerTurn(player, monster, isGameEnd);
-            ClearScreen();
-        }
-        else
-        {
-            ShowMonsterTurn(player, monster, isGameEnd);
-            ClearScreen();
-        }
-
-        isPlayerTurn = !isPlayerTurn;
-    }
-
-    cout << endl;
-
-    EndBattle(player, monster, isGameEnd);
-}
-
-void EndBattle(Player* player, Monster* monster, bool& isGameEnd)
-{
-    if (player->getHP() <= 0)
-    {
-        isGameEnd = true;
-        GameOver();
-    }
-    else if (monster->getHP() <= 0)
-    {
-        int expReward = monster->getExpReward();
-        Item DropItem = monster->getDropItem();
-
-        player->setExp(expReward);
-
-        cout << "★ Victory!" << endl;
-        cout << "    -> Got: " << DropItem.getName() << "!" << endl;
-
-        PlayerInventory.AddItem(DropItem);
-
-        cout << endl;
-        cout << "    -> +" << expReward << "EXP! (EXP: " << player->getExp() << " / " << player->getMaxExp() << ")" << endl;
-
-        player->checkLevelUp();
-
-        cout << endl;
-
-        if (Dungeon[CurrentDungeonFloor - 1]->OnRoomCleared())
-        {
-            CurrentDungeonFloor += 1;
-
-            if (Dungeon.size() < CurrentDungeonFloor)
-            {
-                isGameEnd = true;
-                ClearGame();
-            }
-        }
-    }
-}
-
-void ShowPlayerTurn(Player* player, Monster* monster, bool& isGameEnd)
-{
-    string playerName = player->getName();
-    string playerJob = player->getJob();
-    string monsterName = monster->getName();
-
-    cout << "[ Battle Start! ] " << playerName << "(" << playerJob << ") vs " << monsterName << endl;
-    cout << endl;
-
-    int number{};
-    int index{};
-
-    cout << "--- Player Turn ---" << endl;
-    cout << "1. Attack" << endl;
-    cout << "2. Use Item" << endl;
-    cout << endl;
-    cout << "Choose: ";
-
-    cin >> number;
-    cout << endl;
-
-    switch (number)
-    {
-    case 1:
-        player->attack(monster);
-        break;
-
-    case 2:
-        ShowInventoryInBattle(player, monster, isGameEnd);
-        break;
-
-    default:
-        cout << "Wrong number. Choose again." << endl;
-        ClearScreen();
-        return ShowPlayerTurn(player, monster, isGameEnd);
-        break;
-    }
-}
-
-void ShowMonsterTurn(Player* player, Monster* monster, bool& isGameEnd)
-{
-    string playerName = player->getName();
-    string playerJob = player->getJob();
-    string monsterName = monster->getName();
-
-    cout << "[ Battle Start! ] " << playerName << "(" << playerJob << ") vs " << monsterName << endl;
-    cout << endl;
-    cout << "--- Monster Turn ---" << endl;
-
-    monster->attack(player);
-}
-
-
-void ShowInventoryInBattle(Player* player, Monster* monster, bool& isGameEnd)
-{
-    int number{};
-
-    ShowInventory();
-
-    cout << endl;
-    cout << "0. Cancel" << endl;
-
-    while (true)
-    {
-        cout << endl;
-        cout << "Choose: ";
-        cin >> number;
-        cout << endl;
-
-        if (number == 0)
-        {
-            cout << "Back to Choices." << endl;
-            ClearScreen();
-            return ShowPlayerTurn(player, monster, isGameEnd);
-        }
-        else if (1 <= number && number <= PlayerInventory.GetSize())
-        {
-            const Item& item = PlayerInventory.GetItem(number - 1);
-
-            if (item.getItemType() == ItemType::Consumable)
-            {
-                item.printUseMessage();
-
-                if (item.getConsumableType() == ConsumableType::HP)
-                {
-                    cout << "(" << player->getHP() << " -> ";
-
-                    player->setHP(item.getValue());
-                    cout << player->getHP() << ")" << endl;
-                }
-                else if (item.getConsumableType() == ConsumableType::MP)
-                {
-                    cout << "(" << player->getMP() << " -> ";
-
-                    player->setMP(item.getValue());
-                    cout << player->getMP() << ")" << endl;
-                }
-
-                PlayerInventory.RemoveItem(number - 1);
-                PlayerInventory.SetEmptyBottle(1);
-
-                break;
-            }
-            else
-            {
-                cout << "This item cannot be used. Choose again." << endl;
-            }
-        }
-        else
-        {
-            cout << "Wrong number. Choose again." << endl;
-        }
-    }
-}
-
-void PrintItemUseMessage(Item* item)
-{
-    item->printUseMessage();
+    dungeon.ShowStatus(player, GameStatus);
 }
 
 void ShowStatus(Player* player)
@@ -739,5 +479,5 @@ void ShowInventory()
 
 void EnterPotionShop(bool& isExitShop)
 {
-    potionShop.ShowMenu(isExitShop);
+    potionShop.ShowMenu(PlayerInventory, isExitShop);
 }
